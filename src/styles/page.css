@@ -7,8 +7,8 @@
   --desk: #e8dfcc;
   --paper: #f6f1e6;
   --ink: #1f1b16;
-  --muted: #645c51;
-  --red: #b3261e;
+  --muted: #4f483f;
+  --red: #9c2019;
   --edge: rgb(31 27 22 / 0.14);
 
   --bar: 3.5rem;
@@ -311,8 +311,14 @@ html:not(.tw) .sheet {
 }
 
 .sheet a {
+  padding-block: 0.35rem; /* a taller tap target without moving the line */
   color: var(--red);
   text-decoration: none;
+}
+
+/* links keep full ink so the red stays readable */
+.sheet a .c {
+  --o: 1;
 }
 
 .sheet a .c {
@@ -399,7 +405,7 @@ html:not(.tw) .sheet {
 .hint {
   /* between the type basket and the keyboard */
   position: absolute;
-  top: calc(var(--platen-h) / 2 + var(--basket-w) * 0.2 + 1.25rem);
+  top: min(calc(var(--platen-h) / 2 + var(--basket-w) * 0.2 + 1.25rem), calc(100% - 2rem));
   right: 0;
   left: 0;
   margin: 0;

@@ -5,7 +5,6 @@
 import '@fontsource/special-elite/latin-400.css';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
-import '@fontsource/courier-prime/latin-400-italic.css';
 import '../styles/page.css';
 
 const site = 'https://neria.dev/';
@@ -240,7 +239,7 @@ const keys = Array.from({ length: 15 });
       import { initTypewriter } from '../scripts/typewriter.js';
 
       const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-ink]');
-      if (canvas) initInk(canvas);
+      if (canvas) initInk(canvas, { opacity: 0.05 });
       const sheet = document.querySelector<HTMLElement>('[data-sheet]');
       if (sheet) initTypewriter(sheet);
     </script>
