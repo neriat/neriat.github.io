@@ -1,0 +1,691 @@
+/* neria.dev: a sheet of paper in a typewriter.
+   Layers, back to front: desk (body) → paper (.sheet::before, grain ::after) → ink canvas →
+   typed text (.passage) → the machine → the top bar. The sheet itself makes no stacking
+   context, so the canvas can sit between its paper and its text. */
+
+:root {
+  --desk: #e8dfcc;
+  --paper: #f6f1e6;
+  --ink: #1f1b16;
+  --muted: #645c51;
+  --red: #b3261e;
+  --edge: rgb(31 27 22 / 0.14);
+
+  --bar: 3.5rem;
+  --type-line: 66vh;
+  --type-line: 66svh; /* the fixed line where every character is struck */
+  --body-size: 1.125rem;
+  --lh: 1.6;
+  --name-size: clamp(1.75rem, 9.4vw, 4rem);
+  --name-lh: 1.1;
+  --title-size: 1.375rem;
+  --sheet-w: min(46rem, 100% - 2rem);
+  --pad-x: clamp(1.25rem, 6vw, 3.5rem);
+  --sheet-top: calc(var(--bar) + 1rem);
+  /* where the name's baseline sits inside its line box, in name ems (Special Elite at 1.1) */
+  --name-k: 0.86;
+  /* from the name's baseline to the title's baseline, in rem at the sizes above */
+  --title-adv: calc((var(--name-lh) - var(--name-k)) * var(--name-size) + 1.21 * var(--title-size));
+
+  --gap: 0.5rem; /* typing line to the top of the paper bail */
+  --bail-h: 1.5rem;
+  --platen-h: clamp(2.75rem, 7svh, 4.25rem);
+  --basket-w: clamp(14rem, 30vw, 20rem);
+  --key: 2.75rem;
+
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 37.5rem) {
+  :root {
+    --type-line: 70vh;
+    --type-line: 70svh;
+    --body-size: 1.0625rem;
+    --bail-h: 1.25rem;
+    --platen-h: clamp(2.25rem, 5.5svh, 3rem);
+    --basket-w: 13rem;
+    --key: 2.25rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--desk);
+  /* focused or found text never lands under the bar or behind the machine */
+  scroll-padding-top: calc(var(--bar) + 1rem);
+  scroll-padding-bottom: calc(100vh - var(--type-line) + 1rem);
+  scroll-padding-bottom: calc(100svh - var(--type-line) + 1rem);
+}
+
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+  font-size: var(--body-size);
+  line-height: var(--lh);
+}
+
+::selection {
+  background: rgb(179 38 30 / 0.2);
+}
+
+:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  padding-top: env(safe-area-inset-top);
+  background: var(--desk);
+  border-bottom: 1px solid var(--edge);
+}
+
+.bar-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: var(--sheet-w);
+  height: var(--bar);
+  margin-inline: auto;
+}
+
+.bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-family: 'Special Elite', 'Courier New', monospace;
+  font-weight: 400;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mark {
+  flex-shrink: 0;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 0.25rem;
+  background: var(--red);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: scale 150ms ease-out;
+}
+
+/* 44px hit area around the 40px button */
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+.btn:active {
+  scale: 0.96;
+}
+
+@media (max-width: 22.5rem) {
+  .bar-name {
+    font-size: 1rem;
+  }
+  .btn {
+    padding-inline: 0.75rem;
+  }
+}
+
+/* ---------------------------------------------------------------- ink canvas */
+
+canvas[data-ink] {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+/* ---------------------------------------------------------------- the sheet */
+
+main {
+  /* room to roll the end of the sheet and the colophon out above the machine */
+  padding-bottom: calc(100vh - var(--type-line));
+  padding-bottom: calc(100svh - var(--type-line));
+}
+
+.sheet {
+  position: relative;
+  width: var(--sheet-w);
+  margin: var(--sheet-top) auto 0;
+  /* at scroll 0 the name's baseline sits on the typing line; the engine trims --pad-fix */
+  padding: calc(
+      var(--type-line) - var(--sheet-top) - var(--name-k) * var(--name-size) + var(--pad-fix, 0px)
+    )
+    var(--pad-x) calc(4 * var(--lh) * 1em);
+}
+
+/* With no machine running (no JS, reduced motion) the title rests on the typing line instead,
+   so the first screen still shows the name and the title. */
+html:not(.tw) .sheet {
+  padding-top: calc(
+    var(--type-line) - var(--sheet-top) - var(--name-k) * var(--name-size) - var(--title-adv) +
+      var(--pad-fix, 0px)
+  );
+}
+
+.sheet::before,
+.sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sheet::before {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  box-shadow: 0 1.5rem 2rem -1.75rem rgb(31 27 22 / 0.45);
+}
+
+/* paper grain */
+.sheet::after {
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .08 0 0 0 1.4 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+.passage {
+  position: relative;
+  z-index: 2;
+}
+
+.passage + .passage {
+  margin-top: calc(5 * var(--lh) * 1em);
+}
+
+.sheet p,
+.sheet h1,
+.sheet h2,
+.sheet pre {
+  margin: 0;
+}
+
+.sheet p {
+  text-wrap: pretty;
+}
+
+.sheet * + p,
+.sheet * + pre {
+  margin-top: calc(var(--lh) * 1em);
+}
+
+.name {
+  font-family: 'Special Elite', 'Courier New', monospace;
+  font-weight: 400;
+  font-size: var(--name-size);
+  line-height: var(--name-lh);
+}
+
+.sheet .title {
+  margin-top: 0;
+  font-size: var(--title-size);
+  line-height: var(--lh);
+}
+
+.sheet h2 {
+  font-family: 'Special Elite', 'Courier New', monospace;
+  font-weight: 400;
+  font-size: var(--title-size);
+  line-height: 1.3;
+}
+
+.sheet h2 + p {
+  margin-top: calc(var(--lh) * 1rem);
+}
+
+.code {
+  padding-inline-start: 4ch;
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+/* ---------------------------------------------------------------- typed characters */
+
+.w {
+  white-space: nowrap;
+}
+
+.c {
+  position: relative;
+  top: var(--dy, 0);
+  opacity: var(--o, 1);
+}
+
+.v0 { --o: 1; --dy: 0px; }
+.v1 { --o: 0.97; --dy: 0.3px; }
+.v2 { --o: 0.93; --dy: -0.4px; }
+.v3 { --o: 0.99; --dy: 0.6px; }
+.v4 { --o: 0.9; --dy: -0.2px; }
+.v5 { --o: 0.95; --dy: 0.5px; }
+.v6 { --o: 0.86; --dy: -0.6px; }
+.v7 { --o: 0.98; --dy: -0.1px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tw .c:not(.on) {
+    opacity: 0;
+  }
+}
+
+.sheet a {
+  color: var(--red);
+  text-decoration: none;
+}
+
+.sheet a .c {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.sheet a:hover .c {
+  text-decoration-thickness: 2px;
+}
+
+/* the overstruck word */
+.typo {
+  user-select: none;
+}
+
+.typo-w {
+  position: relative;
+}
+
+.strike {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--red);
+  line-height: normal;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- colophon */
+
+.colophon {
+  position: relative;
+  z-index: 2;
+  width: var(--sheet-w);
+  margin: 1.25rem auto 0;
+  padding-inline: var(--pad-x);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.colophon p {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- the machine */
+
+.machine {
+  position: fixed;
+  inset: var(--type-line) 0 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* the machine's solid parts catch the pointer, so nothing behind them can be clicked */
+.body,
+.platen,
+.bail {
+  pointer-events: auto;
+}
+
+.machine .col {
+  position: relative;
+  width: var(--sheet-w);
+  height: 100%;
+  margin-inline: auto;
+}
+
+/* machine body: the dark frame the platen sits in, down to the bottom of the screen */
+.body {
+  position: absolute;
+  top: calc(var(--gap) + var(--bail-h) + var(--platen-h) / 2);
+  right: -3rem;
+  bottom: 0;
+  left: -3rem;
+  overflow: hidden;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: color-mix(in oklab, var(--ink) 90%, var(--desk));
+}
+
+.hint {
+  /* between the type basket and the keyboard */
+  position: absolute;
+  top: calc(var(--platen-h) / 2 + var(--basket-w) * 0.2 + 1.25rem);
+  right: 0;
+  left: 0;
+  margin: 0;
+  color: var(--desk);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+/* one row of round key tops, cut by the bottom of the screen */
+.keys {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--key) * -0.42);
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--key) * 0.3);
+  overflow: hidden;
+}
+
+.key {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--key);
+  height: var(--key);
+  border: 2px solid color-mix(in oklab, var(--ink) 62%, var(--desk));
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.key::after {
+  /* the key's chrome rim */
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid color-mix(in oklab, var(--ink) 78%, var(--desk));
+  border-radius: 50%;
+}
+
+/* the type basket travels with the type guide; its typebars converge on the strike point */
+.basket {
+  position: absolute;
+  /* inside the body: just under the platen, centred under the type guide's rest */
+  top: calc(var(--platen-h) / 2 - 0.25rem);
+  left: calc(3rem + var(--pad-x) - var(--basket-w) / 2);
+  width: var(--basket-w);
+  translate: var(--gx, 0px) 0;
+}
+
+.basket svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+
+.segment {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 9;
+}
+
+.typebar line {
+  stroke: color-mix(in oklab, var(--ink) 58%, var(--desk));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.typebar circle {
+  fill: color-mix(in oklab, var(--ink) 45%, var(--desk));
+}
+
+.typebar-mid line {
+  stroke: color-mix(in oklab, var(--ink) 30%, var(--desk));
+}
+
+.typebar-mid circle {
+  fill: var(--desk);
+}
+
+html[data-tw='waiting'] .hint {
+  opacity: 0.9;
+  transition-delay: 900ms;
+}
+
+/* the platen roller the paper comes out of */
+.platen {
+  position: absolute;
+  top: calc(var(--gap) + var(--bail-h) - 0.25rem);
+  right: -1rem;
+  left: -1rem;
+  height: var(--platen-h);
+}
+
+.roller {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.375rem;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--ink) 62%, var(--desk)) 0%,
+    color-mix(in oklab, var(--ink) 80%, var(--desk)) 9%,
+    var(--ink) 34%,
+    var(--ink) 70%,
+    color-mix(in oklab, var(--ink) 86%, var(--desk)) 100%
+  );
+}
+
+.knob {
+  position: absolute;
+  top: -0.5rem;
+  bottom: -0.5rem;
+  width: 1.75rem;
+  border-radius: 0.5rem;
+  background-color: var(--ink);
+  /* knurled grip */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10'%3E%3Crect x='2.5' width='1' height='10' fill='%23e8dfcc' fill-opacity='.28'/%3E%3C/svg%3E");
+  background-size: 0.375rem 100%;
+  background-position: center;
+  background-clip: content-box;
+  padding: 0.5rem 0.25rem;
+}
+
+.knob-l {
+  right: calc(100% + 0.375rem);
+}
+
+.knob-r {
+  left: calc(100% + 0.375rem);
+}
+
+.knob::before {
+  /* the shaft from roller to knob */
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  background: var(--ink);
+}
+
+.knob-l::before {
+  left: 100%;
+}
+
+.knob-r::before {
+  right: 100%;
+}
+
+/* the paper bail with its ruler, held against the sheet by two rubber wheels */
+.bail {
+  position: absolute;
+  top: var(--gap);
+  right: -0.75rem;
+  left: -0.75rem;
+  height: var(--bail-h);
+}
+
+.bail-bar {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: 0.1875rem;
+  background: var(--desk);
+}
+
+.ruler {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* column 0 sits over the first column of type */
+  left: calc(0.75rem + var(--pad-x) - 1px);
+  font-size: var(--body-size);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 24' preserveAspectRatio='none'%3E%3Crect width='1' y='13' height='11' fill='%231f1b16'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 24' preserveAspectRatio='none'%3E%3Crect width='1' y='16' height='8' fill='%231f1b16'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 24' preserveAspectRatio='none'%3E%3Crect width='1' y='19' height='5' fill='%231f1b16'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size:
+    calc(6 * var(--body-size)) 100%,
+    calc(3 * var(--body-size)) 100%,
+    calc(0.6 * var(--body-size)) 100%;
+  background-position-x: calc(0.3 * var(--body-size) - 0.5px);
+}
+
+.ruler b {
+  position: absolute;
+  top: 0.1875rem;
+  left: calc((var(--i) * 10 + 0.5) * 0.6 * var(--body-size));
+  translate: -50% 0;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.625rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wheel {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 1.75rem;
+  border-radius: 0.3125rem;
+  background: var(--ink);
+}
+
+/* the wheels sit on the ruler's grid, between its numbers */
+.wheel {
+  --col: 15;
+  left: calc(0.75rem + var(--pad-x) + (var(--col) + 0.5) * 0.6 * var(--body-size) - 0.875rem);
+}
+
+.wheel-r {
+  --col: 45;
+}
+
+@media (max-width: 37.5rem) {
+  .wheel-l {
+    --col: 5;
+  }
+  .wheel-r {
+    --col: 25;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .wheel-r {
+    --col: 15;
+  }
+}
+
+/* the type guide: the slot the type bar strikes through, at the carriage position */
+.guide {
+  position: absolute;
+  top: calc(var(--gap) - 0.875rem);
+  left: calc(var(--pad-x) - 12px);
+  width: 24px;
+  height: 30px;
+  translate: var(--gx, 0px) 0;
+}
+
+.guide svg {
+  display: block;
+}
+
+.guide-plate {
+  fill: var(--ink);
+}
+
+.guide-slot {
+  stroke: var(--desk);
+  stroke-width: 1;
+  stroke-opacity: 0.5;
+}
+
+.guide-index {
+  fill: var(--red);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide,
+  .basket {
+    transition: translate 80ms ease-out;
+  }
+  .guide.cr,
+  .basket.cr {
+    transition-duration: 420ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+@media (max-width: 37.5rem) {
+  .body {
+    border-radius: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .machine {
+    display: none;
+  }
+}

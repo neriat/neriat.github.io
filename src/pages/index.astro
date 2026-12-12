@@ -1,0 +1,248 @@
+---
+// neria.dev: one typed sheet in an old typewriter. The whole letter is real text in the HTML,
+// split at build time into words (never broken) and characters (struck one by one by
+// src/scripts/typewriter.js). With no JS or with reduced motion the letter is simply all there.
+import '@fontsource/special-elite/latin-400.css';
+import '@fontsource/courier-prime/latin-400.css';
+import '@fontsource/courier-prime/latin-700.css';
+import '@fontsource/courier-prime/latin-400-italic.css';
+import '../styles/page.css';
+
+const site = 'https://neria.dev/';
+const title = 'Neria Tzidkani: software engineer';
+const description =
+  'A typewritten letter from Neria Tzidkani, a software engineer who writes Python libraries and command-line tools.';
+
+// Seeded ink: each character gets one of eight static variants (opacity and baseline shift).
+let n = 0;
+const variant = () => {
+  n += 1;
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) % 8;
+};
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const chars = (word: string, extra = '') =>
+  [...word].map((ch) => `<span class="c v${variant()}${extra}">${esc(ch)}</span>`).join('');
+const space = '<span class="c s"> </span>';
+/** Typed text: words that never break, real spaces between them. */
+const t = (text: string) =>
+  text
+    .split(/( )/)
+    .filter(Boolean)
+    .map((tok) => (tok === ' ' ? space : `<span class="w">${chars(tok)}</span>`))
+    .join('');
+const a = (href: string, text: string) => `<a href="${href}">${t(text)}</a>`;
+// The one typo: "settings" struck, overstruck with x in ribbon red, then the right word.
+// Hidden from assistive technology together with its space, so the sentence reads clean.
+const typo = (wrong: string) =>
+  `<span class="typo" aria-hidden="true"><span class="w typo-w">${chars(wrong)}<span class="strike">${chars('x'.repeat(wrong.length), ' x')}</span></span>${space}</span>`;
+
+const gh = 'https://github.com/neriat';
+
+const p0name = t('Neria Tzidkani');
+const p0title = t('Software engineer');
+
+const p1a = t('Dear reader,');
+const p1b = t(
+  'I write Python libraries and command-line tools, and I publish them on PyPI and GitHub. Three of them are on this sheet.',
+);
+
+const p2head = t('envcon');
+const p2body =
+  t('A library that reads ') +
+  typo('settings') +
+  t('configuration from environment variables and .env files, and casts each value by its type hint.');
+const p2code = t('pip install envcon');
+const p2links =
+  a(`${gh}/envcon`, 'Read envcon on GitHub') + t('. ') + a('https://pypi.org/project/envcon/', 'Get envcon on PyPI') + t('.');
+
+const p3head = t('megakeep');
+const p3body = t('A command-line tool that signs in to your Mega accounts, so they are not closed for inactivity.');
+const p3code = t('pip install megakeep');
+const p3links = a(`${gh}/megakeep`, 'Read megakeep on GitHub') + t('.');
+
+const p4head = t('swapsies');
+const p4body = t('A trading engine and its simulator. The code was opened to everyone after its commercial run ended.');
+const p4links = a(`${gh}/swapsies-algotrading`, 'Read swapsies on GitHub') + t('.');
+
+const p5a =
+  t('Write to me at ') +
+  a('mailto:me@neria.dev', 'me@neria.dev') +
+  t('. The rest is on ') +
+  a(gh, 'GitHub') +
+  t(' and ') +
+  a('https://linkedin.com/in/neriat', 'LinkedIn') +
+  t('.');
+const p5b = `${t('Yours,')}<br>${t('Neria')}`;
+
+// The ruler on the paper bail: a number every ten columns.
+const rulerMarks = Array.from({ length: 12 }, (_, i) => i * 10);
+
+// The type basket: a shallow arc of typebars converging on the strike point above it.
+const BARS = 25;
+const P = -220; // y of the strike point, above the drawing
+const f = (v: number) => v.toFixed(2);
+const typebars = Array.from({ length: BARS }, (_, i) => {
+  const a = ((i - (BARS - 1) / 2) * 28 * Math.PI) / 180 / ((BARS - 1) / 2);
+  const s = Math.sin(a);
+  const c = Math.cos(a);
+  return { x1: f(s * 226), y1: f(c * 226 + P), x2: f(s * 270), y2: f(c * 270 + P), mid: i === (BARS - 1) / 2 };
+});
+const arcPt = (r: number, deg: number) => {
+  const a = (deg * Math.PI) / 180;
+  return `${f(Math.sin(a) * r)} ${f(Math.cos(a) * r + P)}`;
+};
+const segment = `M${arcPt(221, -31)} A221 221 0 0 0 ${arcPt(221, 31)}`;
+const keys = Array.from({ length: 15 });
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={site} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#e8dfcc" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={site} />
+    <meta name="twitter:card" content="summary" />
+    <script is:inline>
+      // Hide untyped characters only when the machine will run: JS on, motion allowed.
+      (function () {
+        var d = document.documentElement;
+        if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          d.classList.add('tw');
+          // If the engine never arrives, show the letter rather than blank paper.
+          setTimeout(function () {
+            if (!d.hasAttribute('data-tw')) d.classList.remove('tw');
+          }, 6000);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="bar" data-ink-ignore>
+      <div class="bar-in">
+        <a class="bar-name" href="#top">
+          <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 5.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"></path>
+            <circle cx="12" cy="12" r="2.25" fill="#b3261e"></circle>
+          </svg>
+          <span>Neria Tzidkani</span>
+        </a>
+        <a class="btn" href="mailto:me@neria.dev">Email Neria</a>
+      </div>
+    </header>
+
+    <canvas data-ink aria-hidden="true"></canvas>
+
+    <main id="top">
+      <article class="sheet" data-sheet>
+        <header class="passage p0" data-passage="0">
+          <h1 class="name" set:html={p0name} />
+          <p class="title" set:html={p0title} />
+        </header>
+
+        <div class="passage" data-passage="1">
+          <p set:html={p1a} />
+          <p set:html={p1b} />
+        </div>
+
+        <section class="passage" data-passage="2" aria-labelledby="h-envcon">
+          <h2 id="h-envcon" set:html={p2head} />
+          <p set:html={p2body} />
+          <pre class="code"><code set:html={p2code} /></pre>
+          <p set:html={p2links} />
+        </section>
+
+        <section class="passage" data-passage="3" aria-labelledby="h-megakeep">
+          <h2 id="h-megakeep" set:html={p3head} />
+          <p set:html={p3body} />
+          <pre class="code"><code set:html={p3code} /></pre>
+          <p set:html={p3links} />
+        </section>
+
+        <section class="passage" data-passage="4" aria-labelledby="h-swapsies">
+          <h2 id="h-swapsies" set:html={p4head} />
+          <p set:html={p4body} />
+          <p set:html={p4links} />
+        </section>
+
+        <div class="passage" data-passage="5">
+          <p set:html={p5a} />
+          <p set:html={p5b} />
+        </div>
+      </article>
+
+      <footer class="colophon">
+        <p>© 2026 Neria Tzidkani. Set in Special Elite and Courier Prime.</p>
+      </footer>
+    </main>
+
+    <div class="machine" data-machine aria-hidden="true" data-ink-ignore>
+      <div class="col">
+        <div class="body">
+          <p class="hint">Scroll to feed the paper</p>
+          <span class="keys">{keys.map(() => <span class="key"></span>)}</span>
+          <div class="basket" data-basket>
+            <svg viewBox="-150 0 300 60" focusable="false">
+              <path class="segment" d={segment}></path>
+              {
+                typebars.map((b) => (
+                  <g class={b.mid ? 'typebar typebar-mid' : 'typebar'} data-typebar={b.mid ? '' : undefined}>
+                    <line x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2}></line>
+                    <circle cx={b.x2} cy={b.y2} r="3.4"></circle>
+                  </g>
+                ))
+              }
+            </svg>
+          </div>
+        </div>
+        <div class="platen">
+          <span class="knob knob-l"></span>
+          <span class="roller"></span>
+          <span class="knob knob-r"></span>
+        </div>
+        <div class="bail">
+          <span class="bail-bar">
+            <span class="ruler">
+              {rulerMarks.map((m, i) => <b style={`--i:${i}`}>{m}</b>)}
+            </span>
+          </span>
+          <span class="wheel wheel-l"></span>
+          <span class="wheel wheel-r"></span>
+        </div>
+        <div class="guide" data-guide>
+          <svg viewBox="0 0 24 30" width="24" height="30" focusable="false">
+            <path
+              class="guide-plate"
+              d="M1 0h5v13h12V0h5v19.5L18.5 30h-13L1 19.5z"></path>
+            <path class="guide-slot" d="M6 13h12"></path>
+            <rect class="guide-index" x="11.1" y="16.5" width="1.8" height="9.5" rx=".4"></rect>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      import { initInk } from '../scripts/ink.js';
+      import { initTypewriter } from '../scripts/typewriter.js';
+
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-ink]');
+      if (canvas) initInk(canvas);
+      const sheet = document.querySelector<HTMLElement>('[data-sheet]');
+      if (sheet) initTypewriter(sheet);
+    </script>
+  </body>
+</html>
